@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mafia</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Georgia',serif;background:#0a0a0f;color:#e8e0d0;min-height:100vh;}
+#app{max-width:860px;margin:0 auto;padding:16px;}
+h1{text-align:center;font-size:2.2em;color:#c0392b;text-shadow:0 0 20px #c0392b88;margin-bottom:4px;letter-spacing:4px;}
+.subtitle{text-align:center;color:#888;margin-bottom:20px;font-style:italic;}
+.card{background:#13131a;border:1px solid #2a2a3a;border-radius:12px;padding:16px;margin-bottom:14px;}
+.phase-banner{text-align:center;font-size:1.3em;font-weight:bold;padding:10px;border-radius:8px;margin-bottom:14px;}
+.night{background:#0d0d1f;border:1px solid #3a3a6a;color:#8888ff;}
+.mafia-night{background:#1a0505;border:1px solid #6a1a1a;color:#ff6666;}
+.day{background:#1f1500;border:1px solid #6a5a00;color:#ffdd88;}
+.players-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px;margin:10px 0;}
+.player-tile{background:#1a1a25;border:1px solid #333;border-radius:8px;padding:9px 8px;text-align:center;font-size:.85em;cursor:pointer;transition:all .2s;}
+.player-tile:hover:not(.dead):not(.non-clickable){border-color:#c0392b;background:#25151a;}
+.player-tile.dead{opacity:.32;text-decoration:line-through;cursor:default;}
+.player-tile.you{border-color:#2ecc71;}
+.player-tile.selected{border-color:#e74c3c;background:#2a1015;}
+.player-tile .sub{font-size:.7em;color:#888;margin-top:2px;display:block;}
+.btn{display:inline-block;padding:9px 18px;border-radius:6px;border:none;cursor:pointer;font-size:.9em;font-family:'Georgia',serif;transition:all .2s;}
+.btn-red{background:#c0392b;color:#fff;}.btn-red:hover{background:#e74c3c;}
+.btn-green{background:#27ae60;color:#fff;}.btn-green:hover{background:#2ecc71;}
+.btn-blue{background:#2980b9;color:#fff;}.btn-blue:hover{background:#3498db;}
+.btn-gray{background:#2a2a35;color:#aaa;}.btn-gray:hover{background:#3a3a45;}
+.btn:disabled{opacity:.4;cursor:default;}
+input[type=text]{background:#1a1a25;border:1px solid #333;border-radius:6px;padding:8px 12px;color:#e8e0d0;font-family:'Georgia',serif;font-size:.9em;}
+input:focus{outline:none;border-color:#555;}
+.role-reveal{text-align:center;padding:20px;}
+.role-name{font-size:1.9em;font-weight:bold;margin:10px 0;}
+.role-mafia{color:#e74c3c;}.role-doctor{color:#2ecc71;}.role-detective{color:#3498db;}.role-villager{color:#f39c12;}
+.info-box{background:#1a1520;border:1px solid #3a2a3a;border-radius:8px;padding:10px 14px;margin:8px 0;font-size:.88em;color:#ccc;}
+.info-box.red{background:#1a0808;border-color:#5a1a1a;}
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid #555;border-top-color:#aaa;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:5px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0;}
+.diff-card{border-radius:10px;padding:14px 8px;text-align:center;cursor:pointer;border:2px solid transparent;transition:all .2s;background:#1a1a25;}
+.diff-card:hover{transform:translateY(-2px);}
+.diff-card.active{border-color:currentColor;}
+.diff-easy{color:#2ecc71;}.diff-easy.active{background:#0d200d;}
+.diff-medium{color:#f39c12;}.diff-medium.active{background:#20170a;}
+.diff-hard{color:#e74c3c;}.diff-hard.active{background:#200d0d;}
+.diff-card .diff-icon{font-size:1.8em;margin-bottom:5px;}
+.diff-card .diff-label{font-weight:bold;}
+.diff-card .diff-desc{font-size:.72em;color:#888;margin-top:4px;line-height:1.4;}
+.diff-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75em;font-weight:bold;}
+.badge-easy{background:#0d2a0d;color:#2ecc71;}.badge-medium{background:#2a1e0a;color:#f39c12;}.badge-hard{background:#2a0d0d;color:#e74c3c;}
+.chat-wrap{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;}
+.chat-wrap.day-chat{height:340px;background:#0d0d14;border:1px solid #222;}
+.chat-wrap.mafia-chat{height:280px;background:#0d0505;border:1px solid #3a1010;}
+.chat-messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:7px;}
+.chat-msg{display:flex;flex-direction:column;max-width:88%;}
+.chat-msg.human{align-self:flex-end;align-items:flex-end;}
+.chat-msg.npc{align-self:flex-start;}
+.chat-msg.system{align-self:center;max-width:100%;}
+.chat-bubble{padding:9px 14px;border-radius:16px;font-size:.87em;line-height:1.55;cursor:pointer;transition:background .15s;position:relative;}
+.chat-msg.human .chat-bubble{background:#1a3a1a;border:1px solid #2ecc7155;color:#d0f0d0;border-bottom-right-radius:4px;cursor:default;}
+.chat-msg.npc .chat-bubble{background:#1a1a2e;border:1px solid #3a3a6a55;color:#ccc;border-bottom-left-radius:4px;}
+.chat-msg.npc .chat-bubble:hover{background:#22223a;}
+.chat-msg.npc.mafia-npc .chat-bubble{background:#2a0d0d;border-color:#c0392b55;color:#ffaaaa;}
+.chat-msg.npc.mafia-npc .chat-bubble:hover{background:#3a1010;}
+.chat-msg.system .chat-bubble{background:#1a0a0a;border:1px solid #4a1a1a55;color:#ff8888;font-style:italic;font-size:.82em;text-align:center;border-radius:8px;cursor:default;}
+.chat-msg.system.day-sys .chat-bubble{background:#1a1500;border-color:#6a5a0055;color:#f39c12;}
+.chat-sender{font-size:.72em;color:#666;margin-bottom:2px;padding:0 4px;display:flex;align-items:center;gap:4px;}
+.chat-msg.human .chat-sender{color:#2ecc71;justify-content:flex-end;}
+.chat-msg.npc.mafia-npc .chat-sender{color:#e74c3c;}
+.personality-tag{font-size:.65em;padding:1px 5px;border-radius:8px;background:#1e1e2e;color:#666;border:1px solid #2a2a3a;}
+.chat-input-row{display:flex;gap:8px;padding:10px;border-top:1px solid #1a1a25;background:#13131a;}
+.chat-wrap.mafia-chat .chat-input-row{border-top-color:#2a0a0a;background:#0d0505;}
+.chat-input-row input{flex:1;border-radius:20px;padding:8px 14px;color:#e8e0d0;font-size:.88em;border:1px solid #2a2a3a;background:#0d0d14;}
+.chat-wrap.mafia-chat .chat-input-row input{background:#0a0505;border-color:#3a1010;}
+.chat-input-row input:focus{outline:none;border-color:#444;}
+.chat-send-btn{color:#fff;border:none;border-radius:20px;padding:8px 16px;cursor:pointer;font-size:.85em;font-family:'Georgia',serif;white-space:nowrap;}
+.day-send{background:#c0392b;}.day-send:hover{background:#e74c3c;}
+.mafia-send{background:#8b0000;}.mafia-send:hover{background:#c0392b;}
+.chat-send-btn:disabled{opacity:.4;cursor:default;}
+.typing-indicator{font-size:.78em;color:#555;padding:2px 12px;font-style:italic;min-height:18px;}
+.vote-pill{display:inline-block;background:#2a1015;border:1px solid #c0392b55;border-radius:20px;padding:3px 10px;font-size:.78em;color:#e74c3c;margin:2px;cursor:pointer;transition:all .15s;}
+.vote-pill:hover{background:#3a1520;}
+.vote-pill.voted{background:#c0392b;color:#fff;}
+.log-mini{background:#0d0d0d;border:1px solid #1a1a1a;border-radius:8px;padding:10px;max-height:140px;overflow-y:auto;font-size:.82em;line-height:1.7;}
+.log-entry.narrator{color:#888;font-style:italic;}
+.log-entry.death{color:#e74c3c;}
+.log-entry.action{color:#e8e0d0;}
+.log-entry.phase{color:#f39c12;font-weight:bold;}
+.mafia-target-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0;}
+.section-label{font-size:.82em;color:#888;margin-bottom:6px;font-style:italic;}
+.voice-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#0d0d14;border-top:1px solid #1a1a1a;font-size:.78em;color:#666;}
+.chat-wrap.mafia-chat .voice-bar{background:#0a0505;border-top-color:#2a0a0a;}
+.mic-btn{width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1em;transition:all .2s;flex-shrink:0;}
+.mic-btn.idle{background:#1a1a2e;color:#666;}.mic-btn.idle:hover{background:#222240;color:#aaa;}
+.mic-btn.listening{background:#c0392b;color:#fff;animation:pulse .8s infinite;}
+.mic-btn.mafia-idle{background:#1a0808;color:#666;}.mic-btn.mafia-idle:hover{background:#2a1010;color:#e74c3c;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #c0392b66;}50%{box-shadow:0 0 0 8px transparent;}}
+.voice-hint{flex:1;font-size:.75em;color:#555;font-style:italic;}
+.tts-btn{background:none;border:none;cursor:pointer;font-size:.82em;padding:1px 3px;opacity:.45;transition:opacity .2s;vertical-align:middle;}
+.tts-btn:hover{opacity:1;}
+.voice-toggle{display:flex;align-items:center;gap:5px;font-size:.75em;color:#666;cursor:pointer;user-select:none;}
+.voice-toggle input{cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>🔪 MAFIA</h1>
+  <p class="subtitle">A game of deception and deduction</p>
+  <div id="screen"></div>
+</div>
+<script>
+/* ══════════════════ VOICE ══════════════════ */
+const Voice={
+  voices:[],playerVoices:{},autoSpeak:true,recognition:null,listening:false,voiceQueue:[],speaking:false,
+  init(){
+    if(!window.speechSynthesis)return;
+    const load=()=>{this.voices=window.speechSynthesis.getVoices();};
+    load();window.speechSynthesis.onvoiceschanged=load;
+  },
+  assignVoice(name){
+    if(this.playerVoices[name]!==undefined)return;
+    const used=new Set(Object.values(this.playerVoices));
+    const all=this.voices.length;
+    for(let i=1;i<all+1;i++){const idx=i%all;if(!used.has(idx)){this.playerVoices[name]=idx;return;}}
+    this.playerVoices[name]=Math.floor(Math.random()*all);
+  },
+  getVoice(name){this.assignVoice(name);return this.voices[this.playerVoices[name]]||this.voices[0]||null;},
+  speak(text,name,isMafia){
+    if(!window.speechSynthesis)return;
+    const utt=new SpeechSynthesisUtterance(text);
+    const v=this.getVoice(name);if(v)utt.voice=v;
+    const seed=(name||'').split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+    utt.pitch=0.85+((seed%6)*0.07);utt.rate=0.88+((seed%5)*0.05);utt.volume=isMafia?.85:1;
+    window.speechSynthesis.cancel();window.speechSynthesis.speak(utt);
+  },
+  speakQueue(items){
+    window.speechSynthesis.cancel();this.voiceQueue=[...items];this._next();
+  },
+  _next(){
+    if(!this.voiceQueue.length){this.speaking=false;return;}
+    this.speaking=true;
+    const{text,name,isMafia}=this.voiceQueue.shift();
+    const utt=new SpeechSynthesisUtterance(text);
+    const v=this.getVoice(name);if(v)utt.voice=v;
+    const seed=(name||'').split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+    utt.pitch=0.85+((seed%6)*0.07);utt.rate=0.88+((seed%5)*0.05);utt.volume=isMafia?.85:1;
+    utt.onend=()=>setTimeout(()=>this._next(),240);
+    window.speechSynthesis.speak(utt);
+  },
+  stop(){window.speechSynthesis?.cancel();this.voiceQueue=[];this.speaking=false;},
+  startListening(onResult,onEnd){
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){alert('Speech recognition not supported. Try Chrome.');return;}
+    if(this.recognition){try{this.recognition.stop();}catch(e){}}
+    const r=new SR();r.lang='en-US';r.interimResults=false;r.maxAlternatives=1;
+    r.onresult=e=>{onResult(e.results[0][0].transcript);};
+    r.onend=()=>{this.listening=false;if(onEnd)onEnd();};
+    r.onerror=e=>{console.warn('SR',e.error);this.listening=false;if(onEnd)onEnd();};
+    this.recognition=r;this.listening=true;r.start();
+  },
+  stopListening(){this.listening=false;try{this.recognition?.stop();}catch(e){}}
+};
+Voice.init();
+
+/* ══════════════════ NPC PERSONALITIES ══════════════════ */
+// Each NPC gets a fixed personality profile assigned at game start
+const PERSONALITY_POOL=[
+  {tag:"skeptic",   label:"Skeptic",    desc:"Suspicious of everyone, especially those who speak first. Demands evidence."},
+  {tag:"defender",  label:"Defender",   desc:"Defends accused players, looks for logical inconsistencies in accusations."},
+  {tag:"hothead",   label:"Hothead",    desc:"Emotional, jumps to conclusions fast, easily swayed but also easily angered."},
+  {tag:"analyst",   label:"Analyst",    desc:"Cold logic only. Tracks votes, patterns, and death sequences carefully."},
+  {tag:"paranoid",  label:"Paranoid",   desc:"Trusts nobody. Finds something suspicious in everything said."},
+  {tag:"diplomat",  label:"Diplomat",   desc:"Tries to mediate, avoids conflict, but will commit when pushed."},
+  {tag:"bluffer",   label:"Bluffer",    desc:"(If Mafia) Expert liar who frames innocents. (If Town) Overly confident in wrong reads."},
+  {tag:"quiet",     label:"Quiet",      desc:"Speaks rarely but when they do, it's sharp and pointed."},
+  {tag:"gossip",    label:"Gossip",     desc:"References everything everyone has said, loves pointing out contradictions."},
+  {tag:"gambler",   label:"Gambler",    desc:"Makes bold predictions and bets on gut feeling over facts."},
+];
+
+/* ══════════════════ GAME DATA ══════════════════ */
+const NAMES=["Aldo","Bruno","Carla","Dante","Elena","Franco","Gianna","Hector","Iris","Jack"];
+const ROLE_INFO={
+  Mafia:{desc:"Kill a villager each night. Discuss with your team first.",color:"role-mafia",emoji:"🔪"},
+  Doctor:{desc:"Save one player each night from elimination.",color:"role-doctor",emoji:"💉"},
+  Detective:{desc:"Investigate one player each night.",color:"role-detective",emoji:"🔍"},
+  Villager:{desc:"Identify and vote out the Mafia.",color:"role-villager",emoji:"🏡"}
+};
+const DIFFICULTY={
+  easy:{label:"Easy",icon:"😌",color:"diff-easy",badge:"badge-easy",desc:"NPCs hint at Mafia. Doctor saves often.",doctorSave:.85,blunder:.3,
+    systemNote:"EASY mode: NPCs may accidentally hint at real roles. Town leans cooperative."},
+  medium:{label:"Medium",icon:"😐",color:"diff-medium",badge:"badge-medium",desc:"Balanced realistic play.",doctorSave:.6,blunder:.1,
+    systemNote:"MEDIUM mode: Balanced realistic game. Everyone plays their personality authentically."},
+  hard:{label:"Hard",icon:"😈",color:"diff-hard",badge:"badge-hard",desc:"Mafia deceives perfectly. Brutal.",doctorSave:.35,blunder:0,
+    systemNote:"HARD mode: Mafia NPCs are masterful liars. Town NPCs can be manipulated into bad votes. Make it very hard for the human."}
+};
+
+let G={},selDiff='medium';
+const $=id=>document.getElementById(id);
+const screen=html=>$('screen').innerHTML=html;
+const shuffle=arr=>{let a=[...arr];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const alive=()=>G.players.filter(p=>p.alive);
+const human=()=>G.players[0];
+const diff=()=>DIFFICULTY[G.difficulty||selDiff];
+const addLog=(text,type='narrator')=>G.log.push({text,type});
+const scrollChat=id=>{const el=$(id);if(el)el.scrollTop=el.scrollHeight;};
+
+/* ══════════════════ SETUP ══════════════════ */
+function showSetup(){
+  screen(`<div class="card">
+    <div style="font-size:1.1em;color:#f39c12;margin-bottom:12px;font-weight:bold">⚙️ Game Setup</div>
+    <div style="color:#aaa;margin-bottom:8px">Your name:</div>
+    <input type="text" id="nameInput" placeholder="Enter your name..." value="You" style="width:210px">
+    <div style="margin:18px 0 8px;color:#aaa">Difficulty:</div>
+    <div class="diff-grid">
+      ${['easy','medium','hard'].map(d=>{const di=DIFFICULTY[d];return`<div class="diff-card ${di.color}${selDiff===d?' active':''}" onclick="selDiff='${d}';showSetup()">
+        <div class="diff-icon">${di.icon}</div><div class="diff-label">${di.label}</div><div class="diff-desc">${di.desc}</div></div>`;}).join('')}
+    </div>
+    <label class="voice-toggle" style="margin:12px 0 6px;display:inline-flex">
+      <input type="checkbox" ${Voice.autoSpeak?'checked':''} onchange="Voice.autoSpeak=this.checked"> 🔊 Auto-read NPC messages
+    </label><br>
+    <button class="btn btn-red" style="margin-top:10px" onclick="initGame($('nameInput').value.trim()||'You')">Deal Cards →</button>
+  </div>`);
+}
+
+function initGame(playerName){
+  Voice.stop();Voice.playerVoices={};
+  const roles=shuffle(['Mafia','Mafia','Mafia','Doctor','Detective','Villager','Villager','Villager','Villager','Villager']);
+  const names=shuffle([...NAMES]);names[0]=playerName;
+  const persPool=shuffle([...PERSONALITY_POOL]);
+  G={
+    players:names.map((n,i)=>({
+      name:n,role:roles[i],alive:true,isHuman:i===0,
+      personality:i===0?null:persPool[(i-1)%persPool.length],
+      // memory: what each NPC has "noticed" about other players
+      suspicions:{}, // name→suspicion level 0-10
+      trust:{},      // name→trust level 0-10
+    })),
+    phase:'reveal',round:1,log:[],nightAction:null,
+    detectiveFindings:[],voteTally:{},chat:[],mafiaChat:[],
+    difficulty:selDiff,chatLocked:false,voteConfirmed:false,mafiaChatDone:false,
+    humanMessages:[] // track what human has said
+  };
+  G.humanRole=G.players[0].role;
+  G.players.filter(p=>!p.isHuman).forEach(p=>Voice.assignVoice(p.name));
+  showReveal();
+}
+
+/* ══════════════════ REVEAL ══════════════════ */
+function showReveal(){
+  const p=human(),ri=ROLE_INFO[p.role],di=diff();
+  const npcList=G.players.filter(x=>!x.isHuman).map(x=>`<span style="color:#aaa;font-size:.82em">${x.name} <span style="color:#555">[${x.personality.label}]</span></span>`).join(' · ');
+  screen(`<div class="card role-reveal">
+    <div style="font-size:3em">${ri.emoji}</div>
+    <div class="role-name ${ri.color}">${p.role}</div>
+    <div style="color:#aaa;margin-bottom:14px">${ri.desc}</div>
+    ${p.role==='Mafia'?`<div class="info-box red">Mafia teammates: <strong style="color:#e74c3c">${G.players.filter(x=>x.role==='Mafia'&&!x.isHuman).map(x=>x.name).join(', ')}</strong></div>`:''}
+    <div class="info-box">Difficulty: <strong>${di.icon} ${di.label}</strong></div>
+    <div class="info-box" style="margin-top:6px">
+      <div style="color:#666;font-size:.8em;margin-bottom:4px">Other players:</div>
+      <div style="line-height:1.9">${npcList}</div>
+    </div>
+    <div class="info-box" style="font-size:.8em">🎤 Mic button to speak. Click any NPC bubble to replay their voice.</div>
+    <button class="btn btn-red" style="margin-top:14px" onclick="startGame()">Begin →</button>
+  </div>`);
+}
+
+function startGame(){
+  addLog('The game begins. 10 players sit around the table.','phase');
+  G.phase='night';
+  if(human().role==='Mafia') startMafiaChat();
+  else renderNight();
+}
+
+/* ══════════════════ CORE NPC AI ══════════════════ */
+// Build a rich context block for a specific NPC responding to the current game state
+function buildNPCContext(npc,lastHumanMsg,mode){
+  const d=diff();
+  const mafiaNames=G.players.filter(p=>p.role==='Mafia'&&!p.isHuman).map(p=>p.name);
+  const isNPCMafia=npc.role==='Mafia';
+  const deathLog=G.log.filter(l=>l.type==='death').map(l=>l.text).join('; ')||'none';
+  const voteLog=G.log.filter(l=>l.type==='action').map(l=>l.text).join('; ')||'none';
+  const findings=G.detectiveFindings.filter(f=>!f.npc).map(f=>`${f.name}=${f.isMafia?'MAFIA':'innocent'}`).join(', ')||'none';
+  const recentChat=(mode==='mafia'?G.mafiaChat:G.chat).slice(-14)
+    .filter(m=>m.type!=='system')
+    .map(m=>`${m.sender}: "${m.text}"`)
+    .join('\n')||'(none yet)';
+
+  // What this NPC secretly knows
+  let secretKnowledge='';
+  if(isNPCMafia) secretKnowledge=`SECRET: You are Mafia. Your Mafia allies: ${mafiaNames.join(', ')}. Protect them at all costs. Never reveal yourself. Frame town players.`;
+  else if(npc.role==='Doctor') secretKnowledge=`SECRET: You are the Doctor. You have been saving players at night. You know who you saved but not who Mafia targeted.`;
+  else if(npc.role==='Detective') secretKnowledge=`SECRET: You are the Detective. Your private findings: ${G.detectiveFindings.filter(f=>f.npc).map(f=>`${f.name}=${f.isMafia?'MAFIA':'innocent'}`).join(', ')||'none yet'}. Use this carefully.`;
+
+  return`${d.systemNote}
+
+=== YOUR CHARACTER ===
+Name: ${npc.name}
+Role: ${npc.role} (${secretKnowledge||'you are a Villager trying to survive'})
+Personality: ${npc.personality.label} — ${npc.personality.desc}
+You MUST speak and reason EXACTLY like this personality. Your word choice, aggression level, trust, and logic all reflect this personality.
+
+=== GAME STATE (Day ${G.round}) ===
+Deaths: ${deathLog}
+Eliminations/Votes: ${voteLog}
+${findings!=='none'?`Detective findings in play: ${findings}`:''}
+Alive players: ${alive().map(p=>p.name+(p.isHuman?'(human)':'')).join(', ')}
+
+=== RECENT CONVERSATION ===
+${recentChat}
+${lastHumanMsg?`\n=== HUMAN JUST SAID ===\n"${lastHumanMsg}"\nYou MUST directly address or react to this. Don't ignore it.`:''}
+
+=== RESPONSE RULES ===
+- Stay in character as ${npc.name} with ${npc.personality.label} personality AT ALL TIMES.
+- Reference specific players, deaths, or what people said — never vague statements.
+- If replying to the human: react specifically to their words. If they accuse someone, respond to THAT accusation. If they make a point, counter or agree with THAT point.
+- 1-2 sentences max. Natural spoken dialogue. No meta-commentary.
+- Do NOT start with "${npc.name}:" — just the message text.`;
+}
+
+async function fetchSingleNPCReply(npc, lastHumanMsg, mode='day'){
+  const context=buildNPCContext(npc,lastHumanMsg,mode);
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:120,
+        system:context,
+        messages:[{role:"user",content:"Generate your single response as "+npc.name+". Reply ONLY with the spoken message, nothing else."}]})});
+    const data=await res.json();
+    const text=data.content.map(c=>c.text||'').join('').trim().replace(/^["']|["']$/g,'');
+    return{type:'npc',sender:npc.name,text,isMafia:npc.role==='Mafia',personality:npc.personality};
+  }catch(e){
+    return{type:'npc',sender:npc.name,text:`I'm watching everything carefully.`,isMafia:npc.role==='Mafia',personality:npc.personality};
+  }
+}
+
+// Fetch multiple NPC responses, each truly individual
+async function fetchMultipleNPCReplies(lastHumanMsg, count=2, mode='day', forcedNPCs=null){
+  const candidates=forcedNPCs||(alive().filter(p=>!p.isHuman&&p.personality));
+  // Pick most "reactive" NPCs based on personality — paranoid/hothead always reply to accusations
+  let pool=[...candidates];
+  if(lastHumanMsg){
+    // Prioritize hotheads, skeptics, paranoid when human speaks
+    const priority=pool.filter(p=>['hothead','skeptic','paranoid','gossip'].includes(p.personality?.tag));
+    const rest=pool.filter(p=>!['hothead','skeptic','paranoid','gossip'].includes(p.personality?.tag));
+    pool=[...shuffle(priority),...shuffle(rest)];
+  }else{
+    pool=shuffle(pool);
+  }
+  const chosen=pool.slice(0,count);
+  // Fetch each individually for true personality separation
+  const results=await Promise.all(chosen.map(npc=>fetchSingleNPCReply(npc,lastHumanMsg,mode)));
+  return results;
+}
+
+/* ══════════════════ MAFIA CHAT ══════════════════ */
+async function startMafiaChat(){
+  G.mafiaChat=[];G.mafiaChatDone=false;G.nightAction=null;
+  screen(`<div class="phase-banner mafia-night">🔪 Night ${G.round} — Mafia Huddle <span class="spinner"></span></div>`);
+  const npcMafia=G.players.filter(p=>p.role==='Mafia'&&p.alive&&!p.isHuman);
+  const opener=await fetchMultipleNPCReplies(null,Math.min(npcMafia.length,2),'mafia',npcMafia);
+  opener.forEach(m=>G.mafiaChat.push(m));
+  if(Voice.autoSpeak) Voice.speakQueue(opener.map(m=>({text:m.text,name:m.sender,isMafia:true})));
+  renderMafiaChat();
+}
+
+function renderMafiaChat(){
+  const targets=alive().filter(p=>p.role!=='Mafia');
+  const chatHtml=G.mafiaChat.map(m=>{
+    if(m.type==='system') return`<div class="chat-msg system"><div class="chat-bubble">${m.text}</div></div>`;
+    const isH=m.sender===human().name;
+    const safe=m.text.replace(/'/g,"\\'");
+    return`<div class="chat-msg ${isH?'human':'npc mafia-npc'}">
+      <div class="chat-sender">${m.sender}${!isH&&m.personality?`<span class="personality-tag">${m.personality.label}</span>`:''}</div>
+      <div class="chat-bubble" onclick="${!isH?`Voice.speak('${safe}','${m.sender}',true)`:''}">${m.text}
+        ${!isH?`<button class="tts-btn" onclick="event.stopPropagation();Voice.speak('${safe}','${m.sender}',true)">🔊</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const targetSection=G.mafiaChatDone?`
+    <div class="card" style="background:#1a0505;border-color:#3a1010">
+      <div class="section-label">Choose tonight's victim:</div>
+      <div class="mafia-target-grid">${targets.map(t=>`<div class="player-tile${G.nightAction===t.name?' selected':''}" onclick="G.nightAction='${t.name}';renderMafiaChat()">${t.name}<span class="sub">${t.role}</span></div>`).join('')}</div>
+      <button class="btn btn-red" style="margin-top:8px" ${!G.nightAction?'disabled':''} onclick="endMafiaChat()">Confirm Kill →</button>
+    </div>`:`
+    <button class="btn btn-gray" style="margin-top:4px;font-size:.82em" onclick="finalizeMafiaChat()">End discussion & pick target →</button>`;
+
+  screen(`
+    <div class="phase-banner mafia-night">🔪 Night ${G.round} — Mafia Meeting</div>
+    ${renderPlayerGridSmall()}
+    <div class="card" style="background:#100505;border-color:#2a0a0a;padding:12px">
+      <div style="color:#e74c3c;font-weight:bold;font-size:.9em;margin-bottom:8px">🩸 Mafia Secret Channel</div>
+      <div class="chat-wrap mafia-chat">
+        <div class="chat-messages" id="mafiaChatBox">${chatHtml}</div>
+        <div class="typing-indicator" id="mafiaTyping"></div>
+        ${!G.mafiaChatDone?`
+        <div class="chat-input-row">
+          <input type="text" id="mafiaInput" placeholder="Strategize with your team..." onkeydown="if(event.key==='Enter')sendMafiaChat()" ${G.chatLocked?'disabled':''}>
+          <button class="chat-send-btn mafia-send" onclick="sendMafiaChat()" ${G.chatLocked?'disabled':''}>Send</button>
+        </div>
+        <div class="voice-bar">
+          <button class="mic-btn ${Voice.listening?'listening':'mafia-idle'}" id="mafiaMicBtn" onclick="toggleMic('mafiaInput','mafia')">🎤</button>
+          <span class="voice-hint">${Voice.listening?'🔴 Listening...':'Mic to speak'}</span>
+          <label class="voice-toggle"><input type="checkbox" ${Voice.autoSpeak?'checked':''} onchange="Voice.autoSpeak=this.checked"> Auto-read</label>
+        </div>`:''}
+      </div>
+      ${targetSection}
+    </div>
+    ${renderLog()}`);
+  scrollChat('mafiaChatBox');
+}
+
+async function sendMafiaChat(){
+  const input=$('mafiaInput');if(!input||G.chatLocked)return;
+  const text=input.value.trim();if(!text)return;
+  input.value='';
+  G.mafiaChat.push({type:'npc',sender:human().name,text});
+  G.humanMessages.push({phase:'mafia_night',round:G.round,text});
+  G.chatLocked=true;renderMafiaChat();
+  const ti=$('mafiaTyping');if(ti)ti.textContent='Teammates thinking...';
+  const npcMafia=G.players.filter(p=>p.role==='Mafia'&&p.alive&&!p.isHuman);
+  const replies=await fetchMultipleNPCReplies(text,1,'mafia',npcMafia);
+  G.chatLocked=false;
+  replies.forEach(m=>G.mafiaChat.push(m));
+  if(Voice.autoSpeak) Voice.speakQueue(replies.map(m=>({text:m.text,name:m.sender,isMafia:true})));
+  renderMafiaChat();
+}
+
+async function finalizeMafiaChat(){
+  G.chatLocked=true;
+  const ti=$('mafiaTyping');if(ti)ti.textContent='Deciding target...';
+  const npcMafia=G.players.filter(p=>p.role==='Mafia'&&p.alive&&!p.isHuman);
+  const final=await fetchMultipleNPCReplies(null,1,'mafia',npcMafia);
+  G.chatLocked=false;
+  final.forEach(m=>G.mafiaChat.push(m));
+  if(Voice.autoSpeak) Voice.speakQueue(final.map(m=>({text:m.text,name:m.sender,isMafia:true})));
+  G.mafiaChatDone=true;renderMafiaChat();
+}
+
+function endMafiaChat(){resolveNightMafia();}
+
+/* ── MIC ── */
+function toggleMic(inputId,mode){
+  if(Voice.listening){Voice.stopListening();return;}
+  Voice.startListening(
+    text=>{const inp=$(inputId);if(inp)inp.value=text;setTimeout(()=>mode==='mafia'?sendMafiaChat():sendChat(),300);},
+    ()=>{const btn=$(mode==='mafia'?'mafiaMicBtn':'dayMicBtn');if(btn)btn.className=`mic-btn ${mode==='mafia'?'mafia-idle':'idle'}`;}
+  );
+  const btn=$(mode==='mafia'?'mafiaMicBtn':'dayMicBtn');
+  if(btn)btn.className='mic-btn listening';
+}
+
+/* ══════════════════ NIGHT ══════════════════ */
+function renderNight(){
+  const p=human();let actionHtml='';
+  if(!p.alive){
+    actionHtml=`<div class="info-box">You are dead.</div><button class="btn btn-gray" onclick="resolveNight()">Skip to Morning →</button>`;
+  }else if(p.role==='Doctor'){
+    actionHtml=`<div class="info-box">💉 Choose someone to protect:</div>
+    <div class="players-grid">${alive().map(t=>`<div class="player-tile${G.nightAction===t.name?' selected':''}" onclick="G.nightAction='${t.name}';renderNight()">${t.name}${t.isHuman?' (You)':''}</div>`).join('')}</div>
+    <button class="btn btn-green" style="margin-top:8px" ${!G.nightAction?'disabled':''} onclick="resolveNight()">Save →</button>`;
+  }else if(p.role==='Detective'){
+    actionHtml=`<div class="info-box">🔍 Choose someone to investigate:</div>
+    <div class="players-grid">${alive().filter(x=>!x.isHuman).map(t=>`<div class="player-tile${G.nightAction===t.name?' selected':''}" onclick="G.nightAction='${t.name}';renderNight()">${t.name}</div>`).join('')}</div>
+    <button class="btn btn-blue" style="margin-top:8px" ${!G.nightAction?'disabled':''} onclick="resolveNight()">Investigate →</button>`;
+  }else{
+    actionHtml=`<div class="info-box">You are a Villager. Sleep tight...</div><button class="btn btn-gray" onclick="resolveNight()">Wait for Morning →</button>`;
+  }
+  screen(`<div class="phase-banner night">🌙 Night ${G.round}</div>${renderPlayerGridSmall()}<div class="card">${actionHtml}</div>${renderLog()}`);
+}
+
+async function resolveNightMafia(){
+  screen(`<div class="phase-banner mafia-night">🔪 The deed is done... <span class="spinner"></span></div>`);
+  await applyNightActions(G.nightAction);
+}
+
+async function resolveNight(){
+  screen(`<div class="phase-banner night">🌙 Night plays out... <span class="spinner"></span></div>`);
+  const d=diff();
+  let mafiaKill=null;
+  const mafiaPlayers=G.players.filter(p=>p.role==='Mafia'&&p.alive);
+  if(mafiaPlayers.length){
+    let pool=alive().filter(p=>p.role!=='Mafia');
+    if(d.blunder>0&&Math.random()<d.blunder){const v=pool.filter(p=>p.role==='Villager');if(v.length)pool=v;}
+    else if(G.difficulty==='hard'){const pri=pool.filter(p=>p.role==='Detective'||p.role==='Doctor');if(pri.length)pool=pri;}
+    mafiaKill=pool[Math.floor(Math.random()*pool.length)]?.name;
+  }
+  await applyNightActions(mafiaKill);
+}
+
+async function applyNightActions(mafiaKill){
+  const d=diff();
+  let doctorSave=null;
+  if(human().role==='Doctor'&&human().alive) doctorSave=G.nightAction;
+  else{
+    const doc=G.players.find(p=>p.role==='Doctor'&&p.alive&&!p.isHuman);
+    if(doc&&Math.random()<d.doctorSave){
+      const cands=alive();
+      doctorSave=G.difficulty==='hard'?cands[Math.floor(Math.random()*cands.length)]?.name:(mafiaKill&&Math.random()<0.4?mafiaKill:cands[Math.floor(Math.random()*cands.length)]?.name);
+    }
+  }
+  if(human().role==='Detective'&&human().alive&&G.nightAction){
+    const tgt=G.players.find(p=>p.name===G.nightAction);
+    G.detectiveFindings.push({name:G.nightAction,isMafia:tgt?.role==='Mafia'});
+    addLog(`🔍 Investigation: ${G.nightAction} is ${tgt?.role==='Mafia'?'🔴 MAFIA':'🟢 not Mafia'}.`,'action');
+  }else{
+    const det=G.players.find(p=>p.role==='Detective'&&p.alive&&!p.isHuman);
+    if(det){const cands=alive().filter(p=>!p.isHuman&&p.role!=='Detective');const pk=cands[Math.floor(Math.random()*cands.length)];if(pk)G.detectiveFindings.push({name:pk.name,isMafia:pk.role==='Mafia',npc:true});}
+  }
+  let killed=null;
+  if(mafiaKill&&mafiaKill!==doctorSave){const v=G.players.find(p=>p.name===mafiaKill);if(v){v.alive=false;killed=v;}}
+  addLog(`─── Night ${G.round} ───`,'phase');
+  if(killed) addLog(`${killed.name} was found dead at dawn. They were a ${killed.role}.`,'death');
+  else if(mafiaKill) addLog(`Mafia struck — but the Doctor saved the target!`,'narrator');
+  else addLog(`A quiet night. The village wakes unharmed.`,'narrator');
+  G.nightAction=null;
+  const win=checkWin();if(win){endGame(win);return;}
+  G.phase='day';G.chat=[];G.voteTally={};G.voteConfirmed=false;
+  addLog(`─── Day ${G.round} ───`,'phase');
+  await seedDayChat();
+}
+
+/* ══════════════════ DAY CHAT ══════════════════ */
+async function seedDayChat(){
+  screen(`<div class="phase-banner day">☀️ Day ${G.round} — Village awakens... <span class="spinner"></span></div>`);
+  const lastDeath=G.log.filter(l=>l.type==='death').slice(-1)[0];
+  const opening=lastDeath?`${lastDeath.text} The village gathers in shock.`:`No one died last night. The village is tense and suspicious.`;
+  G.chat.push({type:'system',sys:'day',text:opening});
+  // 3 NPCs open — each reacts individually with their personality
+  const openers=await fetchMultipleNPCReplies(null,3,'day');
+  openers.forEach(m=>G.chat.push(m));
+  if(Voice.autoSpeak) Voice.speakQueue(openers.map(m=>({text:m.text,name:m.sender,isMafia:false})));
+  renderDay();
+}
+
+/* ══════════════════ DAY RENDER ══════════════════ */
+function renderDay(){
+  const alivePlayers=alive();
+  const counts={};alivePlayers.forEach(p=>counts[p.name]=0);
+  Object.values(G.voteTally||{}).forEach(v=>{if(counts[v]!==undefined)counts[v]++;});
+  const humanAlive=human().alive,humanVote=G.voteTally?.['__human__'];
+
+  const chatHtml=G.chat.map(m=>{
+    if(m.type==='system') return`<div class="chat-msg system day-sys"><div class="chat-bubble">${m.text}</div></div>`;
+    const isH=m.sender===human().name;
+    const safe=m.text.replace(/'/g,"\\'");
+    return`<div class="chat-msg ${isH?'human':'npc'}">
+      <div class="chat-sender">${m.sender}${!isH&&m.personality?`<span class="personality-tag">${m.personality.label}</span>`:''}</div>
+      <div class="chat-bubble" onclick="${!isH?`Voice.speak('${safe}','${m.sender}',false)`:''}">${m.text}
+        ${!isH?`<button class="tts-btn" onclick="event.stopPropagation();Voice.speak('${safe}','${m.sender}',false)">🔊</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const votePills=humanAlive?`<div style="margin-top:10px">
+    <div style="font-size:.82em;color:#aaa;margin-bottom:6px">🗳️ ${humanVote?`Your vote: <strong style="color:#e74c3c">${humanVote}</strong>`:'Vote to eliminate:'}</div>
+    <div>${alivePlayers.filter(p=>!p.isHuman).map(t=>`<span class="vote-pill${humanVote===t.name?' voted':''}" onclick="castVote('${t.name}')">${t.name}${counts[t.name]?` (${counts[t.name]}v)`:''}</span>`).join('')}</div>
+    <button class="btn btn-red" style="margin-top:10px;font-size:.85em" ${!humanVote||G.voteConfirmed?'disabled':''} onclick="confirmVote()">
+      ${G.voteConfirmed?'✓ Vote Confirmed':'Confirm Vote →'}
+    </button>
+  </div>`:`<div class="info-box" style="margin-top:8px">You are dead. Watch...</div>
+  <button class="btn btn-gray" style="margin-top:8px;font-size:.85em" onclick="resolveDay()">End Day →</button>`;
+
+  screen(`
+    <div class="phase-banner day">☀️ Day ${G.round} — Village Discussion</div>
+    ${renderPlayerGrid(counts)}
+    <div class="card" style="padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="color:#f39c12;font-weight:bold;font-size:.95em">💬 Village Chat</span>
+        ${G.voteConfirmed?`<button class="btn btn-red" style="padding:5px 12px;font-size:.8em" onclick="resolveDay()">Tally Votes →</button>`:''}
+      </div>
+      <div class="chat-wrap day-chat">
+        <div class="chat-messages" id="chatBox">${chatHtml}</div>
+        <div class="typing-indicator" id="typingIndicator"></div>
+        ${humanAlive?`
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="Speak to the village..." onkeydown="if(event.key==='Enter')sendChat()" ${G.chatLocked?'disabled':''}>
+          <button class="chat-send-btn day-send" onclick="sendChat()" ${G.chatLocked?'disabled':''}>Send</button>
+        </div>
+        <div class="voice-bar">
+          <button class="mic-btn ${Voice.listening?'listening':'idle'}" id="dayMicBtn" onclick="toggleMic('chatInput','day')">🎤</button>
+          <span class="voice-hint">${Voice.listening?'🔴 Listening...':'Mic to speak'}</span>
+          <label class="voice-toggle"><input type="checkbox" ${Voice.autoSpeak?'checked':''} onchange="Voice.autoSpeak=this.checked"> Auto-read</label>
+        </div>`:''}
+      </div>
+      ${votePills}
+    </div>
+    ${renderLog()}`);
+  scrollChat('chatBox');
+}
+
+function castVote(name){if(G.voteConfirmed)return;G.voteTally['__human__']=name;renderDay();}
+
+async function confirmVote(){
+  G.voteConfirmed=true;G.chatLocked=true;renderDay();
+  const voteMsg=`${human().name} just voted for ${G.voteTally['__human__']}. The village is preparing to vote.`;
+  G.chat.push({type:'system',sys:'day',text:voteMsg});
+  // NPCs react to the human's vote choice
+  const reactions=await fetchMultipleNPCReplies(`I'm voting for ${G.voteTally['__human__']}`,2,'day');
+  reactions.forEach(m=>G.chat.push(m));
+  if(Voice.autoSpeak) Voice.speakQueue(reactions.map(m=>({text:m.text,name:m.sender,isMafia:false})));
+  G.chatLocked=false;renderDay();
+}
+
+async function sendChat(){
+  const input=$('chatInput');if(!input||G.chatLocked)return;
+  const text=input.value.trim();if(!text)return;
+  input.value='';
+  G.chat.push({type:'npc',sender:human().name,text});
+  G.humanMessages.push({phase:'day',round:G.round,text});
+  G.chatLocked=true;renderDay();
+  const ti=$('typingIndicator');if(ti)ti.textContent='Others are typing...';
+  // 1-3 NPCs reply, all directly addressing what the human said
+  const count=Math.random()<0.3?1:Math.random()<0.6?2:3;
+  const replies=await fetchMultipleNPCReplies(text,count,'day');
+  G.chatLocked=false;
+  replies.forEach(m=>G.chat.push(m));
+  if(Voice.autoSpeak) Voice.speakQueue(replies.map(m=>({text:m.text,name:m.sender,isMafia:false})));
+  renderDay();
+  const ti2=$('typingIndicator');if(ti2)ti2.textContent='';
+}
+
+/* ══════════════════ DAY RESOLVE ══════════════════ */
+async function resolveDay(){
+  Voice.stop();
+  screen(`<div class="phase-banner day">☀️ Tallying votes... <span class="spinner"></span></div>`);
+  const d=diff();
+  const alivePlayers=alive();
+  const mafiaAlive=alivePlayers.filter(p=>p.role==='Mafia'&&!p.isHuman).map(p=>p.name);
+  const npcVoters=alivePlayers.filter(p=>!p.isHuman);
+  const voteTally={...G.voteTally};
+  // Ask AI to vote as each NPC individually
+  const votePromises=npcVoters.map(async npc=>{
+    const ctx=buildNPCContext(npc,null,'day');
+    const prompt=`${ctx}\n\nIt is now time to vote. Choose ONE player to eliminate from: ${alivePlayers.filter(p=>p.name!==npc.name).map(p=>p.name).join(', ')}.\nReply ONLY with the exact name of who you vote for. Nothing else.`;
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:20,messages:[{role:"user",content:prompt}]})});
+      const data=await res.json();
+      const name=data.content.map(c=>c.text||'').join('').trim().split(/\s/)[0].replace(/[^a-zA-Z]/g,'');
+      const match=alivePlayers.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.name!==npc.name);
+      if(match) voteTally[npc.name]=match.name;
+      else{const opts=alivePlayers.filter(p=>p.name!==npc.name);voteTally[npc.name]=opts[Math.floor(Math.random()*opts.length)]?.name;}
+    }catch(e){
+      const opts=alivePlayers.filter(p=>p.name!==npc.name);voteTally[npc.name]=opts[Math.floor(Math.random()*opts.length)]?.name;
+    }
+  });
+  await Promise.all(votePromises);
+
+  const counts={};alivePlayers.forEach(p=>counts[p.name]=0);
+  Object.values(voteTally).forEach(v=>{if(v&&counts[v]!==undefined)counts[v]++;});
+  const maxV=Math.max(...Object.values(counts));
+  const top=Object.entries(counts).filter(([,v])=>v===maxV).map(([n])=>n);
+  const elim=top[Math.floor(Math.random()*top.length)];
+  const elimP=G.players.find(p=>p.name===elim);
+  if(elimP)elimP.alive=false;
+  addLog(`${elim} was eliminated — they were a ${elimP?.role}.`,elimP?.role==='Mafia'?'action':'death');
+  G.voteTally={};G.voteConfirmed=false;G.chatLocked=false;G.round++;
+  const win=checkWin();if(win){endGame(win);return;}
+  G.phase='night';addLog(`Night ${G.round} falls...`,'phase');
+  if(human().alive&&human().role==='Mafia') startMafiaChat();
+  else renderNight();
+}
+
+/* ══════════════════ HELPERS ══════════════════ */
+function checkWin(){
+  const a=alive(),mc=a.filter(p=>p.role==='Mafia').length,tc=a.filter(p=>p.role!=='Mafia').length;
+  if(mc===0)return'town';if(mc>=tc)return'mafia';return null;
+}
+
+function renderPlayerGridSmall(){
+  const di=diff();
+  return`<div class="card" style="padding:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+      <span style="color:#888;font-size:.8em">👥 Alive: ${alive().length}/10</span>
+      <span class="diff-badge ${di.badge}">${di.icon} ${di.label}</span>
+      <button class="btn btn-gray" style="padding:3px 9px;font-size:.75em" onclick="showDiffMenu()">⚙️</button>
+    </div>
+    <div class="players-grid">${G.players.map(p=>{
+      const you=p.isHuman?`<span class="sub" style="color:#2ecc71">★ ${p.role}</span>`:'';
+      const dead=!p.alive&&!p.isHuman?`<span class="sub">${p.role}</span>`:'';
+      const pers=!p.isHuman&&p.personality?`<span class="sub" style="color:#444">${p.personality.label}</span>`:'';
+      return`<div class="player-tile non-clickable${!p.alive?' dead':''}${p.isHuman?' you':''}">${p.name}${you}${dead}${pers}</div>`;
+    }).join('')}</div>
+  </div>`;
+}
+
+function renderPlayerGrid(voteCounts){
+  const di=diff();
+  return`<div class="card" style="padding:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+      <span style="color:#888;font-size:.8em">👥 Alive: ${alive().length}/10</span>
+      <span class="diff-badge ${di.badge}">${di.icon} ${di.label}</span>
+      <button class="btn btn-gray" style="padding:3px 9px;font-size:.75em" onclick="showDiffMenu()">⚙️ Diff</button>
+    </div>
+    <div class="players-grid">${G.players.map(p=>{
+      const vc=voteCounts&&voteCounts[p.name]?`<span class="sub" style="color:#e74c3c">${voteCounts[p.name]}v</span>`:'';
+      const you=p.isHuman?`<span class="sub" style="color:#2ecc71">★ ${p.role}</span>`:'';
+      const dead=!p.alive&&!p.isHuman?`<span class="sub">${p.role}</span>`:'';
+      const pers=!p.isHuman&&p.personality?`<span class="sub" style="color:#444">${p.personality.label}</span>`:'';
+      return`<div class="player-tile non-clickable${!p.alive?' dead':''}${p.isHuman?' you':''}">${p.name}${you}${dead}${vc}${pers}</div>`;
+    }).join('')}</div>
+  </div>`;
+}
+
+function renderLog(){
+  if(!G.log.length)return'';
+  return`<div class="card" style="padding:10px"><div style="color:#666;font-size:.75em;margin-bottom:5px">📜 LOG</div>
+  <div class="log-mini">${G.log.slice().reverse().map(e=>`<div class="log-entry ${e.type}">${e.text}</div>`).join('')}</div></div>`;
+}
+
+function showDiffMenu(){
+  screen(`<div class="card">
+    <div style="font-size:1.05em;color:#f39c12;margin-bottom:6px;font-weight:bold">⚙️ Change Difficulty</div>
+    <div class="diff-grid">${['easy','medium','hard'].map(d=>{const di=DIFFICULTY[d];return`<div class="diff-card ${di.color}${G.difficulty===d?' active':''}" onclick="G.difficulty='${d}';returnToGame()">
+      <div class="diff-icon">${di.icon}</div><div class="diff-label">${di.label}</div><div class="diff-desc">${di.desc}</div></div>`;}).join('')}</div>
+    <button class="btn btn-gray" style="margin-top:8px" onclick="returnToGame()">← Back</button>
+  </div>${renderLog()}`);
+}
+function returnToGame(){
+  if(G.phase==='night'){human().role==='Mafia'&&!G.mafiaChatDone?renderMafiaChat():renderNight();}
+  else renderDay();
+}
+
+/* ══════════════════ END GAME ══════════════════ */
+function endGame(result){
+  Voice.stop();
+  const youWon=(result==='town'&&human().role!=='Mafia')||(result==='mafia'&&human().role==='Mafia');
+  const di=diff();
+  if(Voice.autoSpeak) setTimeout(()=>Voice.speak(youWon?'The village has won!':'The Mafia takes the night.','narrator',result==='mafia'),400);
+  screen(`<div class="card" style="text-align:center;padding:28px">
+    <div style="font-size:3em">${youWon?'🏆':'💀'}</div>
+    <div style="font-size:1.7em;font-weight:bold;margin:10px 0;color:${result==='town'?'#2ecc71':'#e74c3c'}">${result==='town'?'Town Wins!':'Mafia Wins!'}</div>
+    <div style="color:#aaa;margin-bottom:6px">You ${youWon?'won 🎉':'lost 😔'} — ${di.icon} ${di.label}</div>
+    <div style="margin:18px 0">
+      <div style="color:#666;margin-bottom:8px;font-size:.85em">Final roles & personalities:</div>
+      <div class="players-grid" style="max-width:500px;margin:0 auto">${G.players.map(p=>`<div class="player-tile non-clickable${!p.alive?' dead':''}${p.isHuman?' you':''}">
+        ${p.name}${p.isHuman?' ★':''}
+        <span class="sub ${p.role==='Mafia'?'role-mafia':p.role==='Doctor'?'role-doctor':p.role==='Detective'?'role-detective':'role-villager'}">${p.role}</span>
+        ${p.personality?`<span class="sub" style="color:#555">${p.personality.label}</span>`:''}
+      </div>`).join('')}</div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-red" onclick="initGame('${human().name}')">Play Again</button>
+      <button class="btn btn-gray" onclick="showSetup()">Change Settings</button>
+    </div>
+  </div>${renderLog()}`);
+}
+
+showSetup();
+</script>
+</body>
+</html>
